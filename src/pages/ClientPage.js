@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import axiosInstance from '../api/axiosInstance';
 import {
   Container,
   Typography,
@@ -44,7 +45,9 @@ const ClientPage = () => {
     telephone: '',
     adresse: '',
     actif: true,
-    cin: ''
+    cin: '',
+    motDePasse:'',
+    username :''
   });
   const [snackbarOpen, setSnackbarOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -55,64 +58,61 @@ const ClientPage = () => {
     fetchClients();
   }, []);
 
-  const fetchClients = () => {
-    setLoading(true);
-    fetch('http://localhost:8080/clients')
-      .then((res) => res.json())
-      .then((data) => {
-        setClients(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Erreur lors du chargement des clients :', err);
-        setLoading(false);
-      });
-  };
+  const fetchClients = async () => {
+  setLoading(true);
+  try {
+    const response = await axiosInstance.get('/clients');
+    setClients(response.data);
+  } catch (err) {
+    console.error('Erreur lors du chargement des clients :', err);
+  } finally {
+    setLoading(false);
+  }
+};
 
   const handleInputChange = (e) => {
     setNewClient({ ...newClient, [e.target.name]: e.target.value });
   };
 
-  const handleCreateClient = () => {
-    fetch('http://localhost:8080/clients', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newClient)
-    })
-      .then((res) => res.json())
-      .then(() => {
-        fetchClients();
-        setSnackbarOpen(true);
-        setOpenDialog(false);
-        setNewClient({
-          nom: '',
-          prenom: '',
-          email: '',
-          telephone: '',
-          adresse: '',
-          actif: true,
-          cin: ''
-        });
-      })
-      .catch((err) => console.error('Erreur lors de la création du client :', err));
-  };
+  const handleCreateClient = async () => {
+  try {
+    await axiosInstance.post('/clients', newClient);
+    fetchClients();
+    setSnackbarOpen(true);
+    setOpenDialog(false);
+    setNewClient({
+      nom: '',
+      prenom: '',
+      email: '',
+      telephone: '',
+      adresse: '',
+      actif: true,
+      cin: '',
+      motDePasse:'',
+      username :''
+
+
+    });
+  } catch (err) {
+    console.error('Erreur lors de la création du client :', err);
+  }
+};
 
   const openDeleteConfirmation = (client) => {
     setClientToDelete(client);
     setDeleteDialogOpen(true);
   };
 
-  const confirmDeleteClient = () => {
-    fetch(`http://localhost:8080/clients/${clientToDelete.id}`, {
-      method: 'DELETE'
-    })
-      .then(() => {
-        fetchClients();
-        setDeleteDialogOpen(false);
-        setSnackbarOpen(true);
-      })
-      .catch((err) => console.error('Erreur lors de la suppression du client :', err));
-  };
+  const confirmDeleteClient = async () => {
+  try {
+    await axiosInstance.delete(`/clients/${clientToDelete.id}`);
+    fetchClients();
+    setDeleteDialogOpen(false);
+    setSnackbarOpen(true);
+  } catch (err) {
+    console.error('Erreur lors de la suppression du client :', err);
+  }
+};
 
   const filteredClients = clients.filter((client) =>
     client.nom.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -357,6 +357,8 @@ const ClientPage = () => {
                 { field: 'telephone', label: 'Téléphone', icon: <PhoneIcon /> },
                 { field: 'adresse', label: 'Adresse', icon: <LocationOnIcon /> },
                 { field: 'cin', label: 'CIN', icon: <BadgeIcon /> },
+                { field: 'username', label: 'username', icon: <BadgeIcon /> },
+                { field: 'motDePasse', label: 'password', icon: <BadgeIcon /> },
               ].map(({ field, label, icon }) => (
                 <TextField
                   key={field}

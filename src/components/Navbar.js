@@ -7,8 +7,7 @@ import {
   useMediaQuery,
   IconButton,
   Menu,
-  MenuItem,
-  Typography
+  MenuItem
 } from '@mui/material';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
@@ -37,9 +36,6 @@ function Navbar() {
           objectFit: 'contain'
         }}
       />
-      <Typography variant="h6" sx={{ fontWeight: 700, color: 'white' }}>
-        Suivi Credit
-      </Typography>
     </Box>
   );
 
@@ -53,7 +49,7 @@ function Navbar() {
 
   const allNavItems = [
     { label: 'Accueil', path: '/', roles: [] },
-    { label: 'Gestion Agents', path: '/agents', roles: ['AGENT', 'ADMIN'] },
+    { label: 'Gestion Agents', path: '/agents', roles: ['ADMIN'] },
     { label: 'Gestion Clients', path: '/clients', roles: ['CLIENT', 'AGENT', 'ADMIN'] },
     { label: 'Gestion Credits', path: '/credits', roles: ['ADMIN','AGENT'] },
   ];

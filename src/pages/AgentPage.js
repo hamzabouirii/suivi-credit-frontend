@@ -33,6 +33,7 @@ import PersonIcon from '@mui/icons-material/Person';
 import EmailIcon from '@mui/icons-material/Email';
 import BusinessIcon from '@mui/icons-material/Business';
 import BadgeIcon from '@mui/icons-material/Badge';
+import axiosInstance from '../api/axiosInstance';
 
 const AgentPage = () => {
   const [agents, setAgents] = useState([]);
@@ -55,18 +56,16 @@ const AgentPage = () => {
     fetchAgents();
   }, []);
 
-  const fetchAgents = () => {
+  const fetchAgents = async () => {
     setLoading(true);
-    fetch('http://localhost:8080/agent')
-      .then((res) => res.json())
-      .then((data) => {
-        setAgents(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error('Erreur lors du chargement des agents :', err);
-        setLoading(false);
-      });
+    try {
+      const response = await axiosInstance.get('/agent');
+      setAgents(response.data);
+    } catch (err) {
+      console.error('Erreur lors du chargement des agents :', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleInputChange = (e) => {
@@ -74,27 +73,25 @@ const AgentPage = () => {
     setNewAgent({ ...newAgent, [name]: type === 'checkbox' ? checked : value });
   };
 
-  const handleCreateAgent = () => {
-    fetch('http://localhost:8080/agent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newAgent)
-    })
-      .then((res) => res.json())
-      .then(() => {
-        fetchAgents();
-        setSnackbarOpen(true);
-        setOpenDialog(false);
-        setNewAgent({
-          nom: '',
-          prenom: '',
-          email: '',
-          matricule: '',
-          agence: '',
-          actif: true
-        });
-      })
-      .catch((err) => console.error('Erreur lors de la création de l\'agent :', err));
+  const handleCreateAgent = async () => {
+    try {
+      await axiosInstance.post('/agent', newAgent);
+      fetchAgents();
+      setSnackbarOpen(true);
+      setOpenDialog(false);
+      setNewAgent({
+        nom: '',
+        prenom: '',
+        email: '',
+        matricule: '',
+        agence: '',
+        actif: true,
+        motDePasse: '',
+        username: ''
+      });
+    } catch (err) {
+      console.error('Erreur lors de la création de l\'agent :', err);
+    }
   };
 
   const openDeleteConfirmation = (agent) => {
@@ -102,16 +99,15 @@ const AgentPage = () => {
     setDeleteDialogOpen(true);
   };
 
-  const confirmDeleteAgent = () => {
-    fetch(`http://localhost:8080/agent/${agentToDelete.id}`, {
-      method: 'DELETE'
-    })
-      .then(() => {
-        fetchAgents();
-        setDeleteDialogOpen(false);
-        setSnackbarOpen(true);
-      })
-      .catch((err) => console.error('Erreur lors de la suppression de l\'agent :', err));
+  const confirmDeleteAgent = async () => {
+    try {
+      await axiosInstance.delete(`/agent/${agentToDelete.id}`);
+      fetchAgents();
+      setDeleteDialogOpen(false);
+      setSnackbarOpen(true);
+    } catch (err) {
+      console.error('Erreur lors de la suppression de l\'agent :', err);
+    }
   };
 
   const filteredAgents = agents.filter((agent) =>
@@ -352,6 +348,8 @@ const AgentPage = () => {
                 { field: 'email', label: 'Email', icon: <EmailIcon /> },
                 { field: 'matricule', label: 'Matricule', icon: <BadgeIcon /> },
                 { field: 'agence', label: 'Agence', icon: <BusinessIcon /> },
+                { field: 'username', label: 'Username', icon: <PersonIcon /> },
+                { field: 'motDePasse', label: 'Mot de pass', icon: <PersonIcon /> },
               ].map(({ field, label, icon }) => (
                 <TextField
                   key={field}

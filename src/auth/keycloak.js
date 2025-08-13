@@ -17,8 +17,16 @@ export async function login(username, password) {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     });
 
-    localStorage.setItem('access_token', response.data.access_token);
-    return response.data.access_token;
+    const { access_token, refresh_token, expires_in } = response.data;
+    
+    // Store tokens with expiration time
+    const expirationTime = Date.now() + (expires_in * 1000);
+    localStorage.setItem('access_token', access_token);
+    localStorage.setItem('refresh_token', refresh_token);
+    localStorage.setItem('token_expiration', expirationTime.toString());
+    
+    console.log('Login successful, token stored');
+    return access_token;
   } catch (error) {
     console.error('Login failed', error.response?.data || error.message);
     throw error;
@@ -27,27 +35,59 @@ export async function login(username, password) {
 
 export function logout() {
   localStorage.removeItem('access_token');
+  localStorage.removeItem('refresh_token');
+  localStorage.removeItem('token_expiration');
+  console.log('Logged out, tokens removed');
 }
 
 export function getToken() {
-  return localStorage.getItem('access_token');
+  const token = localStorage.getItem('access_token');
+  const expiration = localStorage.getItem('token_expiration');
+  
+  // Check if token exists and is not expired
+  if (token && expiration) {
+    const now = Date.now();
+    const expirationTime = parseInt(expiration);
+    
+    if (now < expirationTime) {
+      return token;
+    } else {
+      // Token expired, clean up
+      console.log('Token expired, cleaning up');
+      logout();
+      return null;
+    }
+  }
+  
+  return null;
 }
 
 export function parseJwt(token) {
   try {
-    return JSON.parse(atob(token.split('.')[1]));
-  } catch {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return payload;
+  } catch (error) {
+    console.error('Error parsing JWT:', error);
     return null;
   }
 }
 
 export function getUserRoles() {
   const token = getToken();
-  if (!token) return [];
+  if (!token) {
+    console.log('No valid token found for roles');
+    return [];
+  }
+  
   const payload = parseJwt(token);
-  return payload?.realm_access?.roles || [];
+  const roles = payload?.realm_access?.roles || [];
+  console.log('User roles:', roles);
+  return roles;
 }
 
 export function isLoggedIn() {
-  return !!getToken();
+  const token = getToken();
+  const loggedIn = !!token;
+  console.log('Is logged in:', loggedIn);
+  return loggedIn;
 }

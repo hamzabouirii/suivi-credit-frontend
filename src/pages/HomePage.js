@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import axiosInstance from '../api/axiosInstance';
 import {
   Box,
   Container,
@@ -156,23 +157,23 @@ function HomePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+
+
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await fetch('http://localhost:8080/dashboard/stats');
-        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-        const data = await response.json();
-        setStats(data);
-        setError(null);
-      } catch (error) {
-        console.error('Error fetching stats:', error);
-        setError('Erreur lors du chargement des données');
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchStats();
-  }, []);
+  const fetchStats = async () => {
+    try {
+      const response = await axiosInstance.get('/dashboard/stats');
+      setStats(response.data);
+      setError(null);
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+      setError('Erreur lors du chargement des données');
+    } finally {
+      setLoading(false);
+    }
+  };
+  fetchStats();
+}, []);
 
   const statCards = [
     {

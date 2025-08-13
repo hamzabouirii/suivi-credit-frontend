@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import axiosInstance from '../api/axiosInstance';
 import {
   Container, Typography, Table, TableHead, TableRow, TableCell, TableBody, Paper,
   CircularProgress, Box, Chip, Button, Dialog, DialogActions, DialogContent,
@@ -47,98 +48,76 @@ const CreditPage = () => {
     'CONSOMMATION': '#f7931e'
   }[type] || '#073b4c');
 
-  const handleSearchCredits = () => {
-    if (!clientCin.trim()) return showSnackbar('Veuillez entrer un CIN client', 'error');
-    
-    setLoading(true);
-    setSearchPerformed(true);
-    
-    fetch(`http://localhost:8080/api/credits/client/${clientCin}`)
-      .then(res => {
-        if (!res.ok) throw new Error(res.status === 404 ? 'Client non trouvé' : 'Erreur serveur');
-        return res.json();
-      })
-      .then(data => {
-        setCredits(data);
-        setLoading(false);
-        if (!data.length) showSnackbar('Aucun crédit trouvé pour ce client', 'info');
-      })
-      .catch(err => {
-        setLoading(false);
-        setCredits([]);
-        showSnackbar(err.message || 'Erreur lors du chargement des crédits', 'error');
-      });
+  const handleSearchCredits = async () => {
+  if (!clientCin.trim()) return showSnackbar('Veuillez entrer un CIN client', 'error');
+  
+  setLoading(true);
+  setSearchPerformed(true);
+  
+  try {
+    const response = await axiosInstance.get(`/api/credits/client/${clientCin}`);
+    setCredits(response.data);
+    if (!response.data.length) showSnackbar('Aucun crédit trouvé pour ce client', 'info');
+  } catch (err) {
+    setCredits([]);
+    const message = err.response?.status === 404 ? 'Client non trouvé' : 'Erreur serveur';
+    showSnackbar(message, 'error');
+  } finally {
+    setLoading(false);
+  }
+};
+
+  const handleCreateCredit = async () => {
+  const { montant, dureeMois, tauxInteret, type, clientCin: cin, agentMatricule } = newCredit;
+  if (!montant || !dureeMois || !tauxInteret || !type || !cin || !agentMatricule) {
+    return showSnackbar('Veuillez remplir tous les champs', 'error');
+  }
+
+  const creditData = {
+    montant: parseFloat(montant), dureeMois: parseInt(dureeMois),
+    tauxInteret: parseFloat(tauxInteret), type, statut: newCredit.statut,
+    clientCin: cin, agentMatricule
   };
 
-  const handleCreateCredit = () => {
-    const { montant, dureeMois, tauxInteret, type, clientCin: cin, agentMatricule } = newCredit;
-    if (!montant || !dureeMois || !tauxInteret || !type || !cin || !agentMatricule) {
-      return showSnackbar('Veuillez remplir tous les champs', 'error');
-    }
+  try {
+    await axiosInstance.post('/api/credits', creditData);
+    setOpenCreateDialog(false);
+    showSnackbar('Crédit créé avec succès');
+    setNewCredit({ montant: '', dureeMois: '', tauxInteret: '', type: '', 
+                  statut: 'EN_COURS', clientCin: '', agentMatricule: '' });
+    if (clientCin && searchPerformed) handleSearchCredits();
+  } catch (err) {
+    showSnackbar(err.response?.data || 'Erreur lors de la création', 'error');
+  }
+};
 
-    const creditData = {
-      montant: parseFloat(montant), dureeMois: parseInt(dureeMois),
-      tauxInteret: parseFloat(tauxInteret), type, statut: newCredit.statut,
-      clientCin: cin, agentMatricule
-    };
+  const handlePayerEcheance = async (echeanceId) => {
+  try {
+    await axiosInstance.put(`/api/credits/echeances/${echeanceId}/payer`);
+    showSnackbar('Échéance payée avec succès');
+    handleViewEcheances(selectedCreditInfo);
+  } catch (err) {
+    showSnackbar(err.response?.data || 'Erreur lors du paiement', 'error');
+  }
+};
 
-    fetch('http://localhost:8080/api/credits', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(creditData)
-    })
-      .then(res => {
-        if (!res.ok) return res.text().then(text => { throw new Error(text || 'Erreur création'); });
-        const contentType = res.headers.get('content-type');
-        const contentLength = res.headers.get('content-length');
-        if (contentLength === '0' || !contentType?.includes('application/json')) return null;
-        return res.text().then(text => text.trim() ? JSON.parse(text) : null);
-      })
-      .then(() => {
-        setOpenCreateDialog(false);
-        showSnackbar('Crédit créé avec succès');
-        setNewCredit({ montant: '', dureeMois: '', tauxInteret: '', type: '', 
-                      statut: 'EN_COURS', clientCin: '', agentMatricule: '' });
-        if (clientCin && searchPerformed) handleSearchCredits();
-      })
-      .catch(err => showSnackbar(err.message || 'Erreur lors de la création', 'error'));
-  };
+  // Replace the handleViewEcheances function:
+const handleViewEcheances = async (credit) => {
+  setSelectedCreditInfo(credit);
+  setLoadingEcheances(true);
+  setOpenEcheancesDialog(true);
+  setEcheances([]);
 
-  const handlePayerEcheance = (echeanceId) => {
-    fetch(`http://localhost:8080/api/credits/echeances/${echeanceId}/payer`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' }
-    })
-      .then(res => {
-        if (!res.ok) throw new Error('Erreur lors du paiement');
-        showSnackbar('Échéance payée avec succès');
-        // Rafraîchir les échéances
-        handleViewEcheances(selectedCreditInfo);
-      })
-      .catch(err => showSnackbar(err.message || 'Erreur lors du paiement', 'error'));
-  };
-
-  const handleViewEcheances = (credit) => {
-    setSelectedCreditInfo(credit);
-    setLoadingEcheances(true);
-    setOpenEcheancesDialog(true);
+  try {
+    const response = await axiosInstance.get(`/api/credits/credit/${credit.id}`);
+    setEcheances(response.data);
+  } catch (err) {
     setEcheances([]);
-
-    fetch(`http://localhost:8080/api/credits/credit/${credit.id}`)
-      .then(res => {
-        if (!res.ok) throw new Error('Erreur chargement échéances');
-        return res.json();
-      })
-      .then(data => {
-        setEcheances(data);
-        setLoadingEcheances(false);
-      })
-      .catch(() => {
-        setLoadingEcheances(false);
-        setEcheances([]);
-        showSnackbar('Erreur lors du chargement des échéances', 'error');
-      });
-  };
+    showSnackbar('Erreur lors du chargement des échéances', 'error');
+  } finally {
+    setLoadingEcheances(false);
+  }
+};
 
   const tableHeaderStyle = { color: 'white', fontWeight: 'bold', fontSize: '1.1rem' };
   const iconStyle = { color: '#7f8c8d', fontSize: '1rem' };
